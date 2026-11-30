@@ -606,7 +606,7 @@ class FileHandler:
 
 
     @staticmethod
-    def stats(path: PathLike) -> dict:
+    def stats(path: PathLike, hash: bool = True) -> dict:
         """Returns the Statistics of a File or Directory
 
         Parts that cannot be read (e.g. no permission, file locked by another process)
@@ -614,6 +614,7 @@ class FileHandler:
 
         Args:
             path (PathLike): Path to the File or Directory
+            hash (bool, optional): Calculate the SHA256 hash. Defaults to True.
 
         Returns:
             dict: Statistics of the File. "error" is None, or a dict of the failed part
@@ -646,7 +647,7 @@ class FileHandler:
         stats       = attempt("stat", lambda: os.stat(path))
         mime_type   = attempt("type", lambda: FileHandler.mimetype(path))
         permissions = attempt("permissions", get_permissions) or {}
-        sha256      = attempt("sha256", lambda: FileHandler.hash(path)) if os.path.isfile(path) else None
+        sha256      = attempt("sha256", lambda: FileHandler.hash(path)) if os.path.isfile(path) and hash else None
 
         return {
             "type"        : mime_type,

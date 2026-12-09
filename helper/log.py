@@ -2,8 +2,9 @@ from rich.console import Console
 from rich.theme import Theme
 
 class Logger:
-    def __init__(self, console: Console):
+    def __init__(self, console: Console, debug: bool = True):
         self.console = console
+        self.debug = debug
         self.theme = Theme({
             "error"  : "bold red",
             "warning": "magenta",
@@ -42,4 +43,4 @@ class Logger:
         self.log("info", message)
 
     def debug(self, message: str):
-        self.log("debug", message)
+        if self.debug: self.log("debug", message)

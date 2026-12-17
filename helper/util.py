@@ -1,3 +1,6 @@
+import inspect
+import math
+from itertools import islice
 import os
 import time
 import random
@@ -13,6 +16,95 @@ from urllib.parse import quote
 
 class Util:
     """Miscellanious Utility Functions"""
+
+    @staticmethod
+    def obj_props(obj: Any, *, include_private: bool = False, max_depth: int = 3) -> Dict[str, Any]:
+        """Return JSON-safe public attributes, plus the input itself when useful.
+
+        Functions contain signature strings. Variables contain type/value records.
+        Properties and other descriptors are not evaluated. This is a debugging
+        utility, not a sandbox: dir() and signature inspection can run custom code.
+        No original variable name can be recovered for a scalar; it is named value.
+        """
+        def _snapshot(value, depth=3, seen=None):
+            if value is None or type(value) in (bool, int, str):
+                return value
+            if type(value) is float:
+                return value if math.isfinite(value) else str(value)
+            if type(value) is bytes:
+                return repr(value[:200])
+            seen = set() if seen is None else seen
+            if id(value) in seen:
+                return '<cycle>'
+            if depth <= 0:
+                return '<max depth>'
+            if type(value) in (dict, list, tuple, set, frozenset):
+                seen.add(id(value))
+                try:
+                    if type(value) is dict:
+                        items = list(islice(value.items(), 100))
+                        if all(type(key) is str for key, _ in items):
+                            result = {k: _snapshot(v, depth - 1, seen)
+                                      for k, v in items}
+                            if len(value) > 100:
+                                return {'$items': result, '$truncated': True}
+                            return result
+                        return {'$entries': [[_snapshot(k, depth - 1, seen),
+                                             _snapshot(v, depth - 1, seen)] for k, v in items],
+                                '$truncated': len(value) > 100}
+                    result = [_snapshot(v, depth - 1, seen) for v in islice(value, 100)]
+                    if len(value) > 100:
+                        result.append('<truncated>')
+                    return result
+                finally:
+                    seen.remove(id(value))
+            return '<' + type(value).__name__ + '>'
+
+        if type(max_depth) is not int or max_depth < 0:
+            raise ValueError('max_depth must be a non-negative integer')
+        result = {'functions': {}, 'variables': {}}
+
+        def add(name, value):
+            if isinstance(value, (staticmethod, classmethod)):
+                value = value.__func__
+            if callable(value) or inspect.ismethoddescriptor(value):
+                try:
+                    signature = str(inspect.signature(value))
+                except Exception:
+                    signature = None
+                result['functions'][name] = {'signature': signature}
+            else:
+                result['variables'][name] = {
+                    'type': type(value).__name__,
+                    'value': _snapshot(value, max_depth),
+                }
+
+        if callable(obj):
+            try:
+                if inspect.isroutine(obj) or inspect.isclass(obj):
+                    name = obj.__name__
+                else:
+                    name = inspect.getattr_static(obj, '__name__')
+            except Exception:
+                name = type(obj).__name__
+            add(name if type(name) is str else type(obj).__name__, obj)
+        elif type(obj) in (type(None), bool, int, float, complex, str, bytes,
+                           dict, list, tuple, set, frozenset):
+            add('value', obj)
+        try:
+            names = dir(obj)
+        except Exception:
+            names = []
+        for name in names:
+            if not include_private and name.startswith('_'):
+                continue
+            try:
+                value = inspect.getattr_static(obj, name)
+            except Exception:
+                continue
+            add(name, value)
+        return result
+
 
     @staticmethod
     def randarr(array : list, forbidden = None):

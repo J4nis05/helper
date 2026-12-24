@@ -1,13 +1,18 @@
-import json
 import os
+import sys
 
-import ntsecuritycon as rights
-import pywintypes
-import win32security as security
+if sys.platform == "win32":
+    import ntsecuritycon as rights
+    import pywintypes
+    import win32security as security
+    _SID = pywintypes.SIDType
+else:
+    _SID = str
+
 
 class Windows:
     @staticmethod
-    def account_name(sid: "pywintypes.SIDType | str") -> str:
+    def account_name(sid: "_SID | str") -> str:
         """Convert a SID to an Account Name
 
         Args:
@@ -16,6 +21,9 @@ class Windows:
         Returns:
             str: The Account Name, or the SID string if it cannot be resolved
         """
+
+        if sys.platform != "win32":
+            raise NotImplementedError("SID lookup requires Windows")
 
         if isinstance(sid, str):
             sid = security.ConvertStringSidToSid(sid)
@@ -47,6 +55,9 @@ class Windows:
                 no_access                                (everything denied)
                 unsupported                              (ACE types that are not evaluated, as "type <n>")
         """
+
+        if sys.platform != "win32":
+            raise NotImplementedError("ACL lookup requires Windows")
 
         if not isinstance(path, (str, os.PathLike)):
             raise TypeError(f"[Windows.get_permissions()] Path must be a String or PathLike, got {type(path).__name__}")

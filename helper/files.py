@@ -1,4 +1,5 @@
 import os
+import sys
 import json
 import shutil
 import mimetypes
@@ -611,6 +612,8 @@ class FileHandler:
 
         Parts that cannot be read (e.g. no permission, file locked by another process)
         are set to None and their error is reported in "error" instead of raising.
+        Windows ACL fields are None on other platforms. Creation time is None
+        when the system does not provide it.
 
         Args:
             path (PathLike): Path to the File or Directory
@@ -640,7 +643,8 @@ class FileHandler:
                 return None
 
         def get_permissions() -> dict:
-            # pywin32 is Windows-only, so importing it at module level would break the package elsewhere
+            if sys.platform != "win32":
+                return {}
             from .win import Windows
             return Windows.get_permissions(os.fspath(path))
 
@@ -656,7 +660,7 @@ class FileHandler:
             "device"      : stats.st_dev if stats else None,
             "inode"       : stats.st_ino if stats else None,
             "mode"        : stats.st_mode if stats else None,
-            "created"     : stats.st_birthtime if stats else None,
+            "created"     : getattr(stats, "st_birthtime", None),
             "modified"    : stats.st_mtime if stats else None,
             "accessed"    : stats.st_atime if stats else None,
             "owner"       : permissions.get("owner"       , None),
